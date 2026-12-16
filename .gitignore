@@ -1,0 +1,16 @@
+node_modules/
+*.png
+*.log
+*.py
+*.cjs
+before-*
+original.js
+physics.js
+physics.min.js
+scene.js
+theatre.js
+wooden-backup.js
+assets/head.glb
+assets/fridge.glb
+assets/open-mouth.glb
+assets/rack.glb

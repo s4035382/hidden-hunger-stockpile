@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "three": "^0.180.0"
+  },
+  "scripts": {
+    "build": "esbuild main.js --bundle --outfile=app.js --minify"
+  }
+}
