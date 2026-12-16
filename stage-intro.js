@@ -70,21 +70,32 @@ function stagePoster(capture, camera, ropes) {
     vector.copy(point).project(camera)
     return {x:(vector.x*.5+.5)*innerWidth,y:(.5-vector.y*.5)*innerHeight}
   }
-  function draw(progress, opacity) {
+  function draw(progress, opacity, seconds) {
     const offsetY = (progress-1)*(innerHeight+20)
-    image.style.transform = `translate3d(0,${offsetY}px,0)`
+    const hooks = ropes.map(({hook}) => screen(hook.getWorldPosition(new T.Vector3())))
+    const pivotX = (hooks[0].x+hooks[1].x)/2
+    const pivotY = (hooks[0].y+hooks[1].y)/2
+    const smooth = T.MathUtils.smoothstep
+    const sway = smooth(progress, 0, .24)*(1-smooth(progress, .53, 1))
+    const swingTime = seconds*2*Math.PI
+    const shiftX = Math.sin(swingTime*2.65)*Math.min(7,innerWidth*.012)*sway
+    const angle = (Math.sin(swingTime*2.35+.72)*.017 + Math.sin(swingTime*4.7)*.004)*sway
+    const cosine = Math.cos(angle), sine = Math.sin(angle)
+    image.style.transformOrigin = `${pivotX}px ${pivotY}px`
+    image.style.transform = `translate3d(${shiftX}px,${offsetY}px,0) rotate(${angle}rad)`
     overlay.style.opacity = opacity
-    for (const [index,{hook,ceiling}] of ropes.entries()) {
-      const end = screen(hook.getWorldPosition(new T.Vector3()))
-      const start = screen(ceiling)
-      const x = end.x-start.x
-      const y = end.y+offsetY-start.y
+    for (const [index,end] of hooks.entries()) {
+      const start = screen(ropes[index].ceiling)
+      const localX = end.x-pivotX, localY = end.y-pivotY
+      const x = pivotX+localX*cosine-localY*sine+shiftX-start.x
+      const y = pivotY+localX*sine+localY*cosine+offsetY-start.y
       lines[index].style.width = Math.hypot(x,y)+'px'
       lines[index].style.transform = `translate3d(${start.x}px,${start.y}px,0) rotate(${Math.atan2(y,x)}rad)`
     }
   }
   let progress = 0
   let opacity = 1
+  let seconds = 0
   let resizeFrame = 0
   function refresh() {
     resizeFrame = 0
@@ -92,7 +103,7 @@ function stagePoster(capture, camera, ropes) {
     image = capture()
     image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:inherit;will-change:transform;'
     overlay.prepend(image)
-    draw(progress,opacity)
+    draw(progress,opacity,seconds)
   }
   function onResize() {
     if (!resizeFrame) resizeFrame = requestAnimationFrame(refresh)
@@ -100,10 +111,11 @@ function stagePoster(capture, camera, ropes) {
   window.addEventListener('resize',onResize)
   refresh()
   return {
-    draw(nextProgress, nextOpacity) {
+    draw(nextProgress, nextOpacity, nextSeconds) {
       progress = nextProgress
       opacity = nextOpacity
-      draw(progress,opacity)
+      seconds = nextSeconds
+      draw(progress,opacity,seconds)
     },
     remove() {
       window.removeEventListener('resize',onResize)
@@ -206,7 +218,7 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     if (elapsed < handoffEnds) {
       const progress = smooth(elapsed, .06, descentEnds)
       const blend = smooth(elapsed, descentEnds+.11, handoffEnds)
-      poster.draw(progress,1-blend)
+      poster.draw(progress,1-blend,elapsed)
     } else {
       if (showingPoster) {
         poster.remove()
