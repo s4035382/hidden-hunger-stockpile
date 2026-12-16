@@ -270,7 +270,7 @@ function build(){
  frame=requestAnimationFrame(tick)
 }
 document.querySelector('#shuffle').onclick=()=>{if(ready)build()}
-Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : load(name,i))),loadMouth()])
+Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : load(name,i))),loadMouth(),loadSignalPlacards()])
  .then(([assets])=>{
   items=assets
   build()
@@ -294,26 +294,45 @@ Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : lo
 
 
 
-function placard(text,x,drop,colour,star){
+function hangPlacard(name,map,x,drop,width,height){
+ map.colorSpace=T.SRGBColorSpace
+ map.anisotropy=textureAnisotropy
  const y=overhead.y-drop
+ const sign=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,alphaTest:.45,side:T.DoubleSide}))
+ sign.name=name
+ sign.position.set(x,y,overhead.front+.02)
+ placards.add(sign)
+ const cordLength=drop-height/2+.055
+ const cable=new T.Mesh(new T.BoxGeometry(.025,cordLength,.025),new T.MeshBasicMaterial({color:0xa4805b}))
+ cable.position.set(x,overhead.y-cordLength/2,overhead.front)
+ placards.add(cable)
+}
+
+function starPlacard(text,x,drop,colour){
  const c=document.createElement('canvas');c.width=c.height=256
  const ctx=c.getContext('2d');ctx.fillStyle=colour
- if(star){
-  for(let i=0;i<32;i++){const r=i%2?88:127;ctx.lineTo(128+r*Math.cos(i*Math.PI/16),128+r*Math.sin(i*Math.PI/16))}
-  ctx.fill()
- }else ctx.fillRect(8,40,240,176)
+ for(let i=0;i<32;i++){const r=i%2?88:127;ctx.lineTo(128+r*Math.cos(i*Math.PI/16),128+r*Math.sin(i*Math.PI/16))}
+ ctx.fill()
  ctx.fillStyle='#2b180d';ctx.font='900 61px Arial';ctx.textAlign='center';ctx.fillText(text,128,149)
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
- const size=star?1.08:.87
- const sign=new T.Mesh(new T.PlaneGeometry(size,size),new T.MeshBasicMaterial({map,alphaTest:.45,side:T.DoubleSide}))
- sign.position.set(x,y,overhead.front+.02);placards.add(sign)
- const cable=new T.Mesh(new T.BoxGeometry(.022,drop,.022),new T.MeshBasicMaterial({color:0x34262b}))
- cable.position.set(x,y+drop/2,overhead.front);placards.add(cable)
+ hangPlacard(text,new T.CanvasTexture(c),x,drop,1.08,1.08)
 }
-placard('SALE',-3.25,1.23,'#b7cb45',true)
-placard('0₫',1.63,.94,'#ff832d',true)
-placard('10K',2.72,1.27,'#aec83c',false)
-placard('5K',3.7,1.04,'#ffb430',false)
+
+async function loadSignalPlacards(){
+ const textureLoader=new T.TextureLoader()
+ const signals=[
+  {name:'Need money',file:'need-money.png',x:1.57,drop:1.46,height:1.48},
+  {name:'Too far',file:'too-far.png',x:2.81,drop:1.78,height:1.52},
+  {name:'Sold out',file:'sold-out.png',x:4.08,drop:1.49,height:1.53}
+ ]
+ const textures=await Promise.all(signals.map(({file})=>textureLoader.loadAsync('./assets/signals/'+file)))
+ signals.forEach(({name,x,drop,height},i)=>{
+  const texture=textures[i]
+  hangPlacard(name,texture,x,drop,height*texture.image.width/texture.image.height,height)
+ })
+}
+
+starPlacard('SALE',-3.25,1.23,'#b7cb45')
+starPlacard('0₫',-1.92,.94,'#ff832d')
 
 
 
