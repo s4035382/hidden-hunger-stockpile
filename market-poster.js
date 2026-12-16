@@ -1,4 +1,6 @@
 const posterSizes = [[504,680],[640,368],[488,690],[408,625]]
+import {palette} from './palette.js'
+
 export const posterFont = new FontFace('Bellagia Display', 'url("./assets/BellagiaDisplay-Regular.otf") format("opentype")')
 export const fontReady = posterFont.load().then(font => document.fonts.add(font), () => {})
 
@@ -81,34 +83,34 @@ export function drawMarketPoster(variant, entry, image) {
   const qualifier = first?.slice(featured.length).trim()
   const details = first ? [qualifier, ...rest].filter(Boolean) : [entry.note]
   const name = entry.name
-  const red = '#b91e2d', cream = '#fff1d8', yellow = '#ffdc43', ink = '#211c21'
+  const {red, blue, yellow, black: ink, white} = palette
 
   if (variant === 0) {
     // The diagonal header and the red band follow the vertical produce sign.
-    printedPanel(c,cream,0,0,w,h)
+    printedPanel(c,white,0,0,w,h)
     polygon(c,red,[[36,100],[296,34],[322,122],[37,171]])
-    polygon(c,'#24255d',[[166,161],[451,88],[463,182],[235,243]])
+    polygon(c,blue,[[166,161],[451,88],[463,182],[235,243]])
     c.save()
     c.translate(62,139)
     c.rotate(-.21)
-    text(c,'Nutrition',0,0,228,80,cream)
+    text(c,'Nutrition',0,0,228,80,white)
     c.restore()
     c.save()
     c.translate(247,208)
     c.rotate(-.21)
-    text(c,'Facts',0,0,203,64,cream)
+    text(c,'Facts',0,0,203,64,white)
     c.restore()
     product(c,image,15,205,373,238,-.16)
     block(c,name,458,420,244,42,ink,'right')
-    polygon(c,'#24255d',[[0,460],[177,446],[177,482],[0,490]])
-    text(c,'Highlight',21,475,140,24,cream)
+    polygon(c,blue,[[0,460],[177,446],[177,482],[0,490]])
+    text(c,'Highlight',21,475,140,24,white)
     printedPanel(c,red,0,483,w,197)
-    text(c,featured,26,562,452,78,cream)
-    finePrint(c,details,28,600,440,cream)
+    text(c,featured,26,562,452,78,white)
+    finePrint(c,details,28,600,440,white)
   } else if (variant === 1) {
     printedPanel(c,yellow,0,0,w,h)
     printedPanel(c,red,0,0,w,78)
-    text(c,'Nutrition Facts',320,57,573,51,cream,'center')
+    text(c,'Nutrition Facts',320,57,573,51,white,'center')
     product(c,image,21,96,226,213,-.13)
     block(c,name,27,332,220,31,ink)
     c.save()
@@ -119,29 +121,27 @@ export function drawMarketPoster(variant, entry, image) {
     finePrint(c,details,274,294,337,ink)
   } else if (variant === 2) {
     printedPanel(c,red,0,0,w,h)
-    printedPanel(c,'#921e26',12,11,w-24,205)
-    text(c,'Nutrition',244,98,434,96,cream,'center')
-    text(c,'Facts!',244,190,440,100,cream,'center')
+    text(c,'Nutrition',244,98,434,96,white,'center')
+    text(c,'Facts!',244,190,440,100,white,'center')
     polygon(c,yellow,[[37,201],[445,216],[172,226]])
-    printedPanel(c,'#f5c757',0,237,w,246)
-    printedPanel(c,'#dab24d',254,249,2,222)
+    printedPanel(c,yellow,0,237,w,246)
+    printedPanel(c,red,254,249,2,222)
     product(c,image,10,245,231,220,-.13)
     block(c,name,280,298,183,38,ink,'left',2)
     finePrint(c,details,280,398,181,ink)
-    printedPanel(c,'#a91423',13,497,w-26,180)
     text(c,'Contains',28,552,425,39,yellow)
     text(c,featured,28,633,430,79,yellow)
   } else {
-    printedPanel(c,'#211b22',0,0,w,h)
-    polygon(c,'#d52b24',[[81,252],[46,214],[59,162],[94,134],[118,66],[169,105],[203,35],[226,93],[291,63],[306,131],[353,161],[366,216],[338,272],[294,292],[118,293]])
-    polygon(c,'#eb542b',[[93,243],[77,212],[94,161],[133,148],[149,103],[176,142],[209,85],[239,139],[282,108],[282,155],[337,182],[337,218],[314,251],[281,274],[122,270]])
+    printedPanel(c,ink,0,0,w,h)
+    polygon(c,red,[[81,252],[46,214],[59,162],[94,134],[118,66],[169,105],[203,35],[226,93],[291,63],[306,131],[353,161],[366,216],[338,272],[294,292],[118,293]])
+    polygon(c,blue,[[93,243],[77,212],[94,161],[133,148],[149,103],[176,142],[209,85],[239,139],[282,108],[282,155],[337,182],[337,218],[314,251],[281,274],[122,270]])
     c.save()
     c.translate(208,185)
     c.rotate(-.13)
     text(c,'Nutrition',0,0,210,62,yellow,'center')
     text(c,'Facts',0,58,213,62,yellow,'center')
     c.restore()
-    printedPanel(c,'#f4d455',0,307,w,318)
+    printedPanel(c,yellow,0,307,w,318)
     product(c,image,7,316,228,184,-.09)
     block(c,name,236,379,160,32,ink,'left',3)
     text(c,featured,24,548,359,74,ink)
@@ -149,11 +149,11 @@ export function drawMarketPoster(variant, entry, image) {
   }
 
   // A small eyelet for the single hanging cord.
-  c.fillStyle = '#261920'
+  c.fillStyle = ink
   c.beginPath()
   c.arc(w/2,10,4.6,0,Math.PI*2)
   c.fill()
-  c.strokeStyle = '#e5c791'
+  c.strokeStyle = white
   c.lineWidth = 1.4
   c.stroke()
   c.strokeStyle = '#2a18184f'

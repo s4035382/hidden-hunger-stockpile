@@ -4,24 +4,27 @@ import {fillBasket} from './produce.js'
 import {studioMaterial} from './studio.js'
 import {createHangingSigns} from './hanging-signs.js'
 import {playStageIntro} from './stage-intro.js'
+import {palette} from './palette.js'
+import {createTheatreUI} from './theatre-ui.js'
 let frame
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-document.body.innerHTML=`<style>body{margin:0;background:#211914;color:#fff9dc;font:13px Arial}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}footer{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;padding:36px 3vw 20px;gap:9px;background:linear-gradient(transparent,#130e09be);pointer-events:none}b{letter-spacing:.16em;font-size:11px}span{margin-right:auto}button{pointer-events:auto;background:#241c18d9;color:inherit;border:1px solid #fff6;border-radius:24px;padding:11px 16px;cursor:pointer}button:hover{background:#b83221}aside{position:absolute;inset:47% 0 auto;text-align:center}@media(max-width:600px){b{display:none}}</style><aside>Stocking the shelves…</aside><footer><b>HIDDEN HUNGER</b><span>Click food to drop it · Drag to look around · Scroll to zoom · ↑ ↓ to move</span><button id="reset">Reset view</button><button id="shuffle">Shuffle</button></footer>`
 document.title='Corner Store · Hidden Hunger'
+const ui=createTheatreUI()
+const {viewport,footer}=ui
+const loading=document.querySelector('#stockpile-loading')
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.1,100),renderer=new T.WebGLRenderer({antialias:true})
+scene.background=new T.Color(palette.black)
 const stage=new T.Group()
 stage.name='Mouth stage'
 stage.visible=false
 scene.add(stage)
 const placards=new T.Group()
 stage.add(placards)
-const footer=document.querySelector('footer')
-footer.style.visibility='hidden'
 let ready=false,introPlaying=true
-document.body.prepend(renderer.domElement)
+viewport.prepend(renderer.domElement)
 const pm=new T.PMREMGenerator(renderer)
 scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.38;pm.dispose()
 scene.add(new T.HemisphereLight(0xfff9ed,0xeac099,1.12))
@@ -111,14 +114,14 @@ async function load(name,i){
  return {obj,size:size.multiplyScalar(k),name}
 }
 
-const home={turn:.08,tilt:.165,roll:.13,distance:43,fov:35}
+const home={turn:.08,tilt:.165,roll:.13,distance:43,fov:37}
 const closestFov=15
 camera.fov=home.fov
 let stock,hangingStock,items,turn=home.turn,tilt=home.tilt,z=home.distance
 const drawPaper=paperPass(renderer,scene,camera)
 let renderPixelRatio=0,stageBrightness=1
 function setRenderResolution(close,preview){
- const baseRatio=Math.min(devicePixelRatio*(close?1.35:1),close?2:1.5,Math.max(1,Math.sqrt(4500000/(innerWidth*innerHeight))))
+ const baseRatio=Math.min(devicePixelRatio*(close?1.35:1),close?2:1.5,Math.max(1,Math.sqrt(4500000/(viewport.clientWidth*viewport.clientHeight))))
  const pixelRatio=preview?Math.min(1,baseRatio):baseRatio
  if(pixelRatio!==renderPixelRatio){
   renderer.setPixelRatio(pixelRatio)
@@ -133,7 +136,7 @@ const render=()=>{
  const distanceForShelf=3.85/(camera.aspect*Math.tan(T.MathUtils.degToRad(closestFov/2)))+1.5
  const distance=T.MathUtils.lerp(orbitDistance,Math.min(orbitDistance,distanceForShelf),detail)
  const wide=T.MathUtils.smoothstep(distance*Math.tan(T.MathUtils.degToRad(camera.fov/2)),6,14.6)
- const focusHeight=T.MathUtils.lerp(2.05,4.1,wide),focusDepth=4.6*wide
+ const focusHeight=T.MathUtils.lerp(2.05,5.5,wide),focusDepth=4.6*wide
  camera.position.set(distance*Math.sin(turn)*Math.cos(tilt),focusHeight+distance*Math.sin(tilt),focusDepth+distance*Math.cos(turn)*Math.cos(tilt))
  camera.lookAt(0,focusHeight,focusDepth)
  camera.rotateZ(home.roll*wide)
@@ -141,8 +144,26 @@ const render=()=>{
  setRenderResolution(detail>.34,introPlaying)
  drawPaper(detail,stageBrightness,introPlaying)
 }
-const showNutrition=createHangingSigns({renderer,scene,getMouth:()=>mouthFrame,render})
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);render()}
+function whenStagePainted(start){
+ const gl=renderer.getContext()
+ const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+ if(!fence){requestAnimationFrame(start);return}
+ gl.flush()
+ function poll(){
+  if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){requestAnimationFrame(poll);return}
+  gl.deleteSync(fence)
+  start()
+ }
+ requestAnimationFrame(poll)
+}
+const showNutrition=createHangingSigns({renderer,scene,getMouth:()=>mouthFrame,render,viewport})
+onresize=()=>{
+ const {clientWidth:width,clientHeight:height}=viewport
+ camera.aspect=width/height
+ camera.updateProjectionMatrix()
+ renderer.setSize(width,height)
+ render()
+}
 onresize()
 const canvas=renderer.domElement
 let last,down
@@ -156,8 +177,10 @@ canvas.onpointermove=e=>{if(last){if(down&&Math.hypot(e.clientX-down.clientX,e.c
 canvas.onwheel=e=>{if(!ready)return;camera.fov=T.MathUtils.clamp(camera.fov+e.deltaY*.035,closestFov,53);camera.updateProjectionMatrix();render()}
 onkeydown=e=>{if(ready&&['w','s','ArrowUp','ArrowDown'].includes(e.key)){z=T.MathUtils.clamp(z+(['w','ArrowUp'].includes(e.key)?-.55:.55)*Math.cos(turn),16,54);render()}}
 document.querySelector('#reset').onclick=()=>{z=home.distance;turn=home.turn;tilt=home.tilt;camera.fov=home.fov;onresize()}
-scene.background=new T.Color(0x080709)
-const cube=new T.BoxGeometry(),materials={ [0xffd861]:new T.MeshBasicMaterial({color:0xfdd867}), [0x0050a5]:new T.MeshBasicMaterial({color:0x0049a3}) }
+const cube=new T.BoxGeometry(),materials={
+ [palette.yellow]:new T.MeshBasicMaterial({color:palette.yellow}),
+ [palette.blue]:new T.MeshBasicMaterial({color:palette.blue})
+}
 for(const h of [0x080709,0x151018,0x231920,0x332530,0x544437])materials[h]=new T.MeshBasicMaterial({color:h})
 function build(){
  if(!items)return
@@ -192,7 +215,7 @@ function build(){
  const tins=deck(10).map(i=>25+i),veg=deck(11).map(i=>12+i),drinks=[11,23,24].sort(()=>Math.random()-.5)
 
  box(0,-.055,0,2*halfW,.065,2*halfD,0x151018)
- for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)box((i+.5)*tile-halfW,-.025,(j+.5)*tile-halfD,tile-.002,.05,tile-.002,(i+j)%2?0xffd861:0x0050a5)
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)box((i+.5)*tile-halfW,-.025,(j+.5)*tile-halfD,tile-.002,.05,tile-.002,(i+j)%2?palette.yellow:palette.blue)
  function fixture(id,x,z,w,H,d,angle=0){
   const v=items[id].size
   const base=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w/v.x,H/v.y,d/v.z)).setPosition(x,H/2,z)
@@ -270,24 +293,30 @@ function build(){
  frame=requestAnimationFrame(tick)
 }
 document.querySelector('#shuffle').onclick=()=>{if(ready)build()}
-Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : load(name,i))),loadMouth(),loadSignalPlacards()])
+Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : load(name,i))),loadMouth(),loadSignalPlacards(),ui.loadReload(loader)])
  .then(([assets])=>{
   items=assets
   build()
   stage.visible=true
   playStageIntro({
-   scene,stage,mouth:mouthFrame,overhead,camera,
+   scene,stage,mouth:mouthFrame,overhead,camera,viewport,
    setFrontDisplay(visible,raise){
     placards.visible=hangingStock.visible=visible
     placards.position.y=hangingStock.position.y=raise
    },
    capture(brightness){setRenderResolution(false,true);return drawPaper.snapshot(brightness)},
    draw(brightness){stageBrightness=brightness;render()},
-   onStageReady(){ready=true;footer.style.visibility='visible'},
+   begin(start){
+    whenStagePainted(()=>{
+     ui.start()
+     loading.remove()
+     start()
+    })
+   },
+   onStageReady(){ready=true;delete footer.dataset.waiting},
    finish(){introPlaying=false;render()}
   })
-  document.querySelector('aside').remove()
- }).catch(e=>{console.error(e);document.querySelector('aside').textContent='Couldn’t load the products.'})
+ }).catch(e=>{console.error(e);loading.textContent='Couldn’t load the stage.'})
 
 
 

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {palette} from './palette.js'
 import {drawMarketPoster, fontReady} from './market-poster.js'
 
 const range = (minimum, maximum) => minimum + Math.random() * (maximum - minimum)
@@ -74,30 +75,31 @@ function thumbnailRenderer(renderer) {
   }
 }
 
-function frontBounds(artwork, anchor, drop) {
-  const width = Math.min(innerWidth * .31, artwork.width/artwork.height*innerHeight*.31, 232)
+function frontBounds(layer, artwork, anchor, drop) {
+  const {clientWidth: viewWidth, clientHeight: viewHeight} = layer
+  const width = Math.min(viewWidth*.31, artwork.width/artwork.height*viewHeight*.31, 232)
   const height = width*artwork.height/artwork.width
-  const limit = Math.max(24,Math.min(innerHeight*.84, innerHeight-90)-height)
-  const top = T.MathUtils.lerp(innerHeight*.065,limit,drop)
+  const limit = Math.max(24,viewHeight*.84-height)
+  const top = T.MathUtils.lerp(viewHeight*.065,limit,drop)
   const edge = width/2 + 11 + (top+height)*.075
-  const center = clamp(anchor*innerWidth,edge,innerWidth-edge)
+  const center = clamp(anchor*viewWidth,edge,viewWidth-edge)
   return {width,height,center,top,bottom:top+height,left:center-width/2,right:center+width/2}
 }
 
 function foreground(layer, artwork, signs, index) {
   const occupied = signs.filter(sign=>sign.bounds && !sign.world).map(sign=>sign.bounds())
   // Leave more room to click directly on the counter.
-  const counter = {left:innerWidth*.36,right:innerWidth*.64,top:innerHeight*.56,bottom:innerHeight*.77}
+  const counter = {left:layer.clientWidth*.36,right:layer.clientWidth*.64,top:layer.clientHeight*.56,bottom:layer.clientHeight*.77}
   let best
   for (let attempt=0;attempt<44;attempt++) {
     const anchor = Math.random()
     const drop = Math.random()
-    const bounds = frontBounds(artwork,anchor,drop)
+    const bounds = frontBounds(layer,artwork,anchor,drop)
     const score = occupied.reduce((sum, old)=>sum+overlap(bounds,old,13),0)+overlap(bounds,counter,0)*.55
     if (!best || score < best.score) best = {anchor,drop,score}
     if (!score) break
   }
-  const bounds = ()=>frontBounds(artwork,best.anchor,best.drop)
+  const bounds = ()=>frontBounds(layer,artwork,best.anchor,best.drop)
   const rig = document.createElement('div')
   rig.className = 'market-sign-rig'
   rig.dataset.layout = index + 1
@@ -146,7 +148,7 @@ function inMouth(scene, mouth, artwork, signs) {
   map.anisotropy = 4
   const board = new T.Mesh(new T.PlaneGeometry(width,height), new T.MeshBasicMaterial({map,side:T.DoubleSide}))
   board.rotation.y = pivot.position.x < 0 ? .09 : -.09
-  const wire = new T.Mesh(new T.CylinderGeometry(.013,.013,1,5),new T.MeshBasicMaterial({color:0xceab79}))
+  const wire = new T.Mesh(new T.CylinderGeometry(.013,.013,1,5),new T.MeshBasicMaterial({color:palette.white}))
   wire.position.z = .013
   pivot.add(wire,board)
   scene.add(pivot)
@@ -164,12 +166,12 @@ function inMouth(scene, mouth, artwork, signs) {
   }
 }
 
-export function createHangingSigns({renderer,scene,getMouth,render}) {
+export function createHangingSigns({renderer,scene,getMouth,render,viewport}) {
   const style = document.createElement('style')
   style.textContent = `
-    #market-signs {position:fixed;inset:0;overflow:hidden;z-index:2;pointer-events:none;}
+    #market-signs {position:absolute;inset:0;overflow:hidden;z-index:2;pointer-events:none;}
     .market-sign-rig {position:absolute;top:0;transform-origin:50% 0;}
-    .market-sign-wire {position:absolute;width:1.5px;left:50%;top:0;background:#e3bc86;
+    .market-sign-wire {position:absolute;width:1.5px;left:50%;top:0;background:${palette.white};
       box-shadow:0 0 2px #352026;}
     .market-sign-paper {position:absolute;top:0;width:100%;height:auto;cursor:inherit;
       box-shadow:2px 5px 8px #120c12a6;}
@@ -182,7 +184,8 @@ export function createHangingSigns({renderer,scene,getMouth,render}) {
   const announcer = document.createElement('div')
   announcer.id = 'market-sign-announcer'
   announcer.setAttribute('role','status')
-  document.body.append(layer,announcer)
+  viewport.append(layer)
+  document.body.append(announcer)
   const thumbnail = thumbnailRenderer(renderer)
   const signs = []
   let frame = 0

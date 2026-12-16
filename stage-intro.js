@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {palette} from './palette.js'
 
 const vertical = new T.Vector3(0, 1, 0)
 const segment = new T.CylinderGeometry(1, 1, 1, 8)
-const cableMaterial = new T.MeshBasicMaterial({color: 0xd2ad80})
+const cableMaterial = new T.MeshBasicMaterial({color: palette.white})
 const lampCableMaterial = new T.MeshBasicMaterial({color: 0x816451})
 const railMaterial = new T.MeshBasicMaterial({color: 0x151018})
 const housingMaterial = new T.MeshBasicMaterial({color: 0x281e26})
@@ -63,26 +64,26 @@ function descentProgress(time, start, end) {
   return (t - acceleration / 2) / travel
 }
 
-function stagePoster(capture, camera, ropes) {
+function stagePoster(capture, camera, ropes, viewport) {
   const overlay = document.createElement('div')
   overlay.id = 'stage-descent'
   overlay.setAttribute('aria-hidden','true')
-  overlay.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;background:#080709;'
+  overlay.style.cssText = `position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;background:${palette.black};`
   let image
   const lines = ropes.map(() => {
     const line = document.createElement('div')
-    line.style.cssText = 'position:absolute;left:0;top:0;height:1.6px;background:#a68b70;transform-origin:0 0;will-change:transform;'
+    line.style.cssText = `position:absolute;left:0;top:0;height:1.6px;background:${palette.white};transform-origin:0 0;will-change:transform;`
     overlay.append(line)
     return line
   })
-  document.body.append(overlay)
+  viewport.append(overlay)
   const vector = new T.Vector3()
   const screen = point => {
     vector.copy(point).project(camera)
-    return {x:(vector.x*.5+.5)*innerWidth,y:(.5-vector.y*.5)*innerHeight}
+    return {x:(vector.x*.5+.5)*viewport.clientWidth,y:(.5-vector.y*.5)*viewport.clientHeight}
   }
   function draw(progress, opacity) {
-    const offsetY = (progress-1)*(innerHeight+20)
+    const offsetY = (progress-1)*(viewport.clientHeight+20)
     image.style.transform = `translate3d(0,${offsetY}px,0)`
     overlay.style.opacity = opacity
     for (const [index,{hook,ceiling}] of ropes.entries()) {
@@ -165,7 +166,7 @@ function lampRail(stage, mouth, overhead, depth) {
   }
 }
 
-export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontDisplay, capture, draw, onStageReady, finish}) {
+export function playStageIntro({scene, stage, mouth, overhead, camera, viewport, setFrontDisplay, capture, draw, begin, onStageReady, finish}) {
   stage.updateMatrixWorld(true)
   const ropes = liftRopes(scene, stage, mouth)
   const rear = lampRail(stage, mouth, overhead, overhead.rear)
@@ -192,8 +193,10 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     const brightness = pose(duration)
     ropes.forEach(({update}) => update())
     draw(brightness)
-    onStageReady()
-    finish()
+    begin(()=>{
+      onStageReady()
+      finish()
+    })
     return
   }
   pose(0)
@@ -206,7 +209,7 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     // fade out on top of the exact same framing before either light moves.
     draw(unlit)
     return image
-  },camera,ropes)
+  },camera,ropes,viewport)
   let showingPoster = true
   let previous
   let elapsed = 0
@@ -230,6 +233,6 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     if (elapsed < duration) requestAnimationFrame(step)
     else finish()
   }
-  requestAnimationFrame(step)
+  begin(()=>requestAnimationFrame(step))
 }
 

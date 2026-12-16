@@ -72,8 +72,9 @@ export function paperPass(renderer,scene,camera){
  float lamp=1.-smoothstep(.08,.64,length((v-vec2(.51,.25))*vec2(1.42,.83)));
  float floorGlow=1.-smoothstep(.0,.33,length((v-vec2(.51,.135))*vec2(1.46,1.12)));
  col*=mix(.32+.57*lamp+.34*floorGlow+smoothstep(.67,.94,v.y)*.26,.97,detail*.62);
- float mask=capture?1.-step(.999999,texture2D(depthMap,v).x):1.;
- gl_FragColor=vec4(mix(source.rgb,col,source.a)*stageBrightness,mask);
+ float geometry=1.-step(.999999,texture2D(depthMap,v).x);
+ vec3 graded=mix(source.rgb,col,source.a)*stageBrightness;
+ gl_FragColor=vec4(mix(source.rgb,graded,geometry),capture?geometry:1.);
  #include <colorspace_fragment>
  }`
  })
