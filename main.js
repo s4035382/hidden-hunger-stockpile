@@ -20,7 +20,7 @@ const placards=new T.Group()
 stage.add(placards)
 const footer=document.querySelector('footer')
 footer.style.visibility='hidden'
-let ready=false
+let ready=false,introPlaying=true
 document.body.prepend(renderer.domElement)
 const pm=new T.PMREMGenerator(renderer)
 scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.38;pm.dispose()
@@ -111,8 +111,9 @@ async function load(name,i){
  return {obj,size:size.multiplyScalar(k),name}
 }
 
-const home={turn:.08,tilt:.165,roll:.13,distance:43,fov:38}
+const home={turn:.08,tilt:.165,roll:.13,distance:43,fov:35}
 const closestFov=15
+camera.fov=home.fov
 let stock,hangingStock,items,turn=home.turn,tilt=home.tilt,z=home.distance
 const drawPaper=paperPass(renderer,scene,camera)
 let renderPixelRatio=0,stageBrightness=1
@@ -137,8 +138,8 @@ const render=()=>{
  camera.lookAt(0,focusHeight,focusDepth)
  camera.rotateZ(home.roll*wide)
  // Render extra pixels for the close view, with a fixed buffer budget.
- setRenderResolution(detail>.34,!ready)
- drawPaper(detail,stageBrightness,!ready)
+ setRenderResolution(detail>.34,introPlaying)
+ drawPaper(detail,stageBrightness,introPlaying)
 }
 const showNutrition=createHangingSigns({renderer,scene,getMouth:()=>mouthFrame,render})
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);render()}
@@ -147,7 +148,7 @@ const canvas=renderer.domElement
 let last,down
 canvas.onpointerdown=e=>{if(ready){canvas.setPointerCapture(e.pointerId);down=last=e}}
 canvas.onpointerup=e=>{
- if(down&&e.button===0)clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutrition)
+ if(down&&e.button===0)clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutrition,canvas)
  down=last=null
 }
 canvas.onlostpointercapture=()=>{down=last=null}
@@ -263,7 +264,7 @@ function build(){
   previous=now;elapsed+=dt
   let moving=false
   for(const step of baskets)if(step(dt))moving=true
-  if(ready)render()
+  if(!introPlaying)render()
   if(moving&&elapsed<7)frame=requestAnimationFrame(tick)
  }
  frame=requestAnimationFrame(tick)
@@ -282,7 +283,8 @@ Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : lo
    },
    capture(brightness){setRenderResolution(false,true);return drawPaper.snapshot(brightness)},
    draw(brightness){stageBrightness=brightness;render()},
-   finish(){ready=true;footer.style.visibility='visible';render()}
+   onStageReady(){ready=true;footer.style.visibility='visible'},
+   finish(){introPlaying=false;render()}
   })
   document.querySelector('aside').remove()
  }).catch(e=>{console.error(e);document.querySelector('aside').textContent='Couldn’t load the products.'})

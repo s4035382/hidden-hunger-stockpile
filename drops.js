@@ -72,9 +72,12 @@ function isVisible(hit){
  return true
 }
 
-export function clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutrition){
+export function clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutrition,canvas){
  if(!stock)return
- ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
+ const bounds=canvas.getBoundingClientRect()
+ const pointerX=(e.clientX-bounds.left)/bounds.width
+ const pointerY=(e.clientY-bounds.top)/bounds.height
+ ray.setFromCamera({x:pointerX*2-1,y:1-pointerY*2},camera)
  const hit=ray.intersectObjects([stock,...drops.map(drop=>drop.node)],true).find(isVisible)
  if(!hit)return
  const mouthHit=mouthFrame&&ray.intersectObject(mouthFrame,true)[0]
@@ -91,9 +94,9 @@ export function clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutri
  showNutrition(nutrition,source)
  const copy=source.clone()
  copy.position.set(0,0,0)
- const bounds=new T.Box3().setFromObject(copy,true),size=bounds.getSize(new T.Vector3())
+ const sourceBounds=new T.Box3().setFromObject(copy,true),size=sourceBounds.getSize(new T.Vector3())
  if(!size.length())return
- copy.position.sub(bounds.getCenter(new T.Vector3()))
+ copy.position.sub(sourceBounds.getCenter(new T.Vector3()))
  const node=new T.Group();node.add(copy)
  if(nutrition)node.userData.droppedNutrition=nutrition
  const scale=.39/Math.max(...size.toArray())
@@ -103,7 +106,7 @@ export function clickDrop(e,camera,scene,stock,items,render,mouthFrame,showNutri
  const body=new C.Body({mass:.55,shape,linearDamping:.18,angularDamping:.45,sleepSpeedLimit:.13,sleepTimeLimit:.35})
  const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;forward.normalize()
  const start=camera.position.clone().addScaledVector(forward,.78)
- start.set((e.clientX/innerWidth-.5)*6,5.4,2.85)
+ start.set((pointerX-.5)*6,5.4,2.85)
  body.position.copy(start)
  body.velocity.set(forward.x*.3,0,forward.z*.24)
  body.quaternion.setFromEuler(.12,Math.atan2(-forward.x,-forward.z),Math.random()*.44-.22)
