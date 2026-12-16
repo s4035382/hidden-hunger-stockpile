@@ -52,13 +52,12 @@ function liftRopes(scene, stage, mouth) {
   })
 }
 
-function stagePoster(image, camera, ropes) {
+function stagePoster(capture, camera, ropes) {
   const overlay = document.createElement('div')
   overlay.id = 'stage-descent'
   overlay.setAttribute('aria-hidden','true')
   overlay.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;background:#080709;'
-  image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:inherit;will-change:transform;'
-  overlay.append(image)
+  let image
   const lines = ropes.map(() => {
     const line = document.createElement('div')
     line.style.cssText = 'position:absolute;left:0;top:0;height:1.6px;background:#a68b70;transform-origin:0 0;will-change:transform;'
@@ -71,31 +70,46 @@ function stagePoster(image, camera, ropes) {
     vector.copy(point).project(camera)
     return {x:(vector.x*.5+.5)*innerWidth,y:(.5-vector.y*.5)*innerHeight}
   }
-  const hooks = () => ropes.map(({hook}) => screen(hook.getWorldPosition(new T.Vector3())))
-  const [restLeft,restRight] = hooks()
-  const restCenter = {x:(restLeft.x+restRight.x)/2,y:(restLeft.y+restRight.y)/2}
-  const restAngle = Math.atan2(restRight.y-restLeft.y,restRight.x-restLeft.x)
-  const restSpan = Math.hypot(restRight.x-restLeft.x,restRight.y-restLeft.y)
-  image.style.transformOrigin = (restCenter.x/innerWidth*100)+'% '+(restCenter.y/innerHeight*100)+'%'
-  const initialWidth = innerWidth
-  const initialHeight = innerHeight
+  function draw(progress, opacity) {
+    const offsetY = (progress-1)*(innerHeight+20)
+    image.style.transform = `translate3d(0,${offsetY}px,0)`
+    overlay.style.opacity = opacity
+    for (const [index,{hook,ceiling}] of ropes.entries()) {
+      const end = screen(hook.getWorldPosition(new T.Vector3()))
+      const start = screen(ceiling)
+      const x = end.x-start.x
+      const y = end.y+offsetY-start.y
+      lines[index].style.width = Math.hypot(x,y)+'px'
+      lines[index].style.transform = `translate3d(${start.x}px,${start.y}px,0) rotate(${Math.atan2(y,x)}rad)`
+    }
+  }
+  let progress = 0
+  let opacity = 1
+  let resizeFrame = 0
+  function refresh() {
+    resizeFrame = 0
+    image?.remove()
+    image = capture()
+    image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:inherit;will-change:transform;'
+    overlay.prepend(image)
+    draw(progress,opacity)
+  }
+  function onResize() {
+    if (!resizeFrame) resizeFrame = requestAnimationFrame(refresh)
+  }
+  window.addEventListener('resize',onResize)
+  refresh()
   return {
-    draw() {
-      const [left,right] = hooks()
-      const center = {x:(left.x+right.x)/2,y:(left.y+right.y)/2}
-      const span = Math.hypot(right.x-left.x,right.y-left.y)
-      const angle = Math.atan2(right.y-left.y,right.x-left.x)-restAngle
-      const dx = center.x-restCenter.x*innerWidth/initialWidth
-      const dy = center.y-restCenter.y*innerHeight/initialHeight
-      image.style.transform = `translate3d(${dx}px,${dy}px,0) rotate(${angle}rad) scale(${span/restSpan*initialWidth/innerWidth})`
-      for (const [index,hook] of [left,right].entries()) {
-        const start = screen(ropes[index].ceiling)
-        const x = hook.x-start.x, y = hook.y-start.y
-        lines[index].style.width = Math.hypot(x,y)+'px'
-        lines[index].style.transform = `translate3d(${start.x}px,${start.y}px,0) rotate(${Math.atan2(y,x)}rad)`
-      }
+    draw(nextProgress, nextOpacity) {
+      progress = nextProgress
+      opacity = nextOpacity
+      draw(progress,opacity)
     },
-    remove() {overlay.remove()}
+    remove() {
+      window.removeEventListener('resize',onResize)
+      cancelAnimationFrame(resizeFrame)
+      overlay.remove()
+    }
   }
 }
 
@@ -147,15 +161,12 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
   const front = lampRail(stage, mouth, overhead, overhead.front)
   const smooth = T.MathUtils.smoothstep
   const mix = T.MathUtils.lerp
+  const unlit = .68
   const duration = 3.7
+  const descentEnds = 1.63
+  const handoffEnds = 2.07
 
   function pose(seconds) {
-    const lowering = smooth(seconds, .12, 1.64)
-    const settle = smooth(seconds, 1.64, 2.05)
-    const sway = lowering < 1 ? Math.sin(lowering * Math.PI) * Math.cos(lowering * 5) * .05 : 0
-    const bounce = settle < 1 ? .40 * Math.sin(settle * Math.PI) : 0
-    stage.position.y = 49 * (1 - lowering) - bounce
-    stage.rotation.z = sway + .014 * Math.sin(settle * Math.PI * 2) * (1 - settle)
     const rearDown = smooth(seconds, 2.16, 2.95)
     const frontDown = smooth(seconds, 2.42, 3.28)
     const rearLit = smooth(seconds, 2.95, 3.22)
@@ -163,7 +174,7 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     rear(rearDown, rearLit)
     const frontLift = front(frontDown, frontLit)
     setFrontDisplay(frontDown > 0, frontLift)
-    return mix(.68, 1, (rearLit + frontLit) / 2)
+    return mix(unlit, 1, (rearLit + frontLit) / 2)
   }
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -173,14 +184,17 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     finish()
     return
   }
-  rear(0,0)
-  front(0,0)
-  setFrontDisplay(false,0)
-  ropes.forEach(({rope}) => {rope.visible=false})
-  const poster = stagePoster(capture(.68),camera,ropes)
-  ropes.forEach(({rope}) => {rope.visible=true})
   pose(0)
-  poster.draw()
+  ropes.forEach(({update}) => update())
+  const poster = stagePoster(() => {
+    ropes.forEach(({rope}) => {rope.visible=false})
+    const image = capture(unlit)
+    ropes.forEach(({rope}) => {rope.visible=true})
+    // Paint the parked 3D frame before the descent starts. The overlay can then
+    // fade out on top of the exact same framing before either light moves.
+    draw(unlit)
+    return image
+  },camera,ropes)
   let showingPoster = true
   let previous
   let elapsed = 0
@@ -189,16 +203,16 @@ export function playStageIntro({scene, stage, mouth, overhead, camera, setFrontD
     const timestep = previous === undefined ? 0 : Math.min((now - previous) / 1000, .14)
     previous = now
     elapsed = Math.min(elapsed + timestep, duration)
-    const brightness = pose(elapsed)
-    if (elapsed < 2.05) {
-      poster.draw()
+    if (elapsed < handoffEnds) {
+      const progress = smooth(elapsed, .06, descentEnds)
+      const blend = smooth(elapsed, descentEnds+.11, handoffEnds)
+      poster.draw(progress,1-blend)
     } else {
-      ropes.forEach(({update}) => update())
-      draw(brightness)
       if (showingPoster) {
         poster.remove()
         showingPoster = false
       }
+      draw(pose(elapsed))
     }
     if (elapsed < duration) requestAnimationFrame(step)
     else finish()
