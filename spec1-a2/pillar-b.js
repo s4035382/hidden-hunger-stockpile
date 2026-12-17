@@ -608,6 +608,7 @@ window.PillarB = (() => {
     reloadString.style.visibility = "hidden";
     reset(0);
     updatePuppetControls(0);
+    window.hiddenHungerAudio?.play("descent");
   }
 
   // Move the floor and everything standing on it together during the entrance.

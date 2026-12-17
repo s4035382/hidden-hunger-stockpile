@@ -1,35 +1,44 @@
 (() => {
-  const audioUrl = new URL("assets/button-hover.wav", document.currentScript.src);
+  const audioBase = document.currentScript.src;
+  const clips = {
+    hover: { file: "assets/button-hover.wav", level: 1 },
+    descent: { file: "assets/stage-descent.wav", level: 0.35 }
+  };
   const controls = 'button, [role="button"], [data-hover-sound]';
 
   function createPlayer() {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return null;
-    let context, sample, loading, active;
+    let context, loading;
+    const samples = new Map();
+    const active = new Map();
 
     return {
       unlock() {
         context ??= new AudioContext();
         if (context.state !== "running") context.resume().catch(() => {});
-        loading ??= fetch(audioUrl)
-          .then(response => {
-            if (!response.ok) throw new Error("Hover sound could not load");
-            return response.arrayBuffer();
-          })
-          .then(bytes => context.decodeAudioData(bytes))
-          .then(decoded => { sample = decoded; })
-          .catch(() => {});
+        loading ??= Promise.all(Object.entries(clips).map(async ([name, clip]) => {
+          const response = await fetch(new URL(clip.file, audioBase));
+          if (!response.ok) return;
+          const bytes = await response.arrayBuffer();
+          samples.set(name, await context.decodeAudioData(bytes));
+        })).catch(() => {});
       },
-      play() {
+      play(name) {
+        const sample = samples.get(name);
         if (!sample || context.state !== "running") return;
-        active?.stop();
+        active.get(name)?.stop();
         const source = context.createBufferSource();
         source.buffer = sample;
-        source.connect(context.destination);
-        active = source;
+        const gain = context.createGain();
+        gain.gain.value = clips[name].level;
+        source.connect(gain);
+        gain.connect(context.destination);
+        active.set(name, source);
         source.onended = () => {
           source.disconnect();
-          if (active === source) active = null;
+          gain.disconnect();
+          if (active.get(name) === source) active.delete(name);
         };
         source.start();
       }
@@ -37,10 +46,10 @@
   }
 
   // Both artworks share one player when the mouth is embedded in the theatre.
-  const parentPlayer = window.frameElement && window.parent.hiddenHungerHoverPlayer;
+  const parentPlayer = window.frameElement && window.parent.hiddenHungerAudio;
   const player = parentPlayer || createPlayer();
   if (!player) return;
-  window.hiddenHungerHoverPlayer = player;
+  window.hiddenHungerAudio = player;
 
   document.addEventListener("pointerup", player.unlock, { passive: true });
   document.addEventListener("keydown", player.unlock);
@@ -49,6 +58,6 @@
     const control = event.target.closest?.(controls);
     if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
     if (event.relatedTarget instanceof Node && control.contains(event.relatedTarget)) return;
-    player.play();
+    player.play("hover");
   });
 })();

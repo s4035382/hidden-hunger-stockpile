@@ -339,6 +339,7 @@ function beginAppleEntrance() {
   });
   miniGroup.style.opacity = "1";
   miniGroup.setAttribute("transform", "translate(0 -260)");
+  window.hiddenHungerAudio?.play("descent");
   animateValue(INTRO_TIMING.appleEntranceMs, updateAppleEntrance, finishAppleEntrance);
 }
 
