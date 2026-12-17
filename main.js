@@ -13,7 +13,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 document.title='Corner Store · Hidden Hunger'
 const ui=createTheatreUI()
-const {viewport,footer}=ui
+const {viewport}=ui
 const loading=document.querySelector('#stockpile-loading')
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.1,100),renderer=new T.WebGLRenderer({antialias:true})
 scene.background=new T.Color(palette.black)
@@ -176,7 +176,6 @@ canvas.onlostpointercapture=()=>{down=last=null}
 canvas.onpointermove=e=>{if(last){if(down&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<6)return;down=null;turn=T.MathUtils.clamp(turn-(e.clientX-last.clientX)*.003,-.28,.28);tilt=T.MathUtils.clamp(tilt+(e.clientY-last.clientY)*.005,-.06,.23);last=e;render()}}
 canvas.onwheel=e=>{if(!ready)return;camera.fov=T.MathUtils.clamp(camera.fov+e.deltaY*.035,closestFov,53);camera.updateProjectionMatrix();render()}
 onkeydown=e=>{if(ready&&['w','s','ArrowUp','ArrowDown'].includes(e.key)){z=T.MathUtils.clamp(z+(['w','ArrowUp'].includes(e.key)?-.55:.55)*Math.cos(turn),16,54);render()}}
-document.querySelector('#reset').onclick=()=>{z=home.distance;turn=home.turn;tilt=home.tilt;camera.fov=home.fov;onresize()}
 const cube=new T.BoxGeometry(),materials={
  [palette.yellow]:new T.MeshBasicMaterial({color:palette.yellow}),
  [palette.blue]:new T.MeshBasicMaterial({color:palette.blue})
@@ -292,7 +291,6 @@ function build(){
  }
  frame=requestAnimationFrame(tick)
 }
-document.querySelector('#shuffle').onclick=()=>{if(ready)build()}
 Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : load(name,i))),loadMouth(),loadSignalPlacards(),ui.loadReload(loader)])
  .then(([assets])=>{
   items=assets
@@ -313,7 +311,7 @@ Promise.all([Promise.all(names.map((name,i)=>i===6 && !showCharacter ? null : lo
      start()
     })
    },
-   onStageReady(){ready=true;delete footer.dataset.waiting},
+   onStageReady(){ready=true},
    finish(){introPlaying=false;render()}
   })
  }).catch(e=>{console.error(e);loading.textContent='Couldn’t load the stage.'})

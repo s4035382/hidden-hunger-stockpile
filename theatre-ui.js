@@ -8,7 +8,7 @@ export function createTheatreUI() {
     <style>
       :root {--ink:${palette.black};--red:${palette.red};--blue:${palette.blue};
         --yellow:${palette.yellow};--white:${palette.white};
-        --top:clamp(61px,10.5dvh,104px);--bottom:66px;--side:clamp(8px,1.55vw,24px);}
+        --top:clamp(61px,10.5dvh,104px);--bottom:clamp(16px,3dvh,28px);--side:clamp(8px,1.55vw,24px);}
       * {box-sizing:border-box}
       body {margin:0;background:var(--red);color:var(--white);font:13px Arial,sans-serif;overflow:hidden;}
       #theatre-view {position:fixed;inset:var(--top) var(--side) var(--bottom);background:var(--ink);overflow:hidden;
@@ -22,7 +22,7 @@ export function createTheatreUI() {
       .pennants i:nth-child(even) {background:var(--yellow);}
       .pennants i:nth-child(4n) {background:var(--white);}
       #theatre-mast .pennants {bottom:0;}
-      #theatre-footer .pennants {top:0;rotate:180deg;}
+      #theatre-base .pennants {top:0;rotate:180deg;}
       #theatre-controls {position:absolute;z-index:3;top:0;left:calc(50% - 20px);width:40px;height:62px;
         pointer-events:none;--title-delay:9.9s;--title-shift:clamp(48px,9vw,104px);}
       #theatre-controls.started {animation:make-room .9s ease var(--title-delay) both;}
@@ -43,28 +43,18 @@ export function createTheatreUI() {
         color:var(--white);cursor:pointer;border-radius:50%;transition:scale .15s;filter:drop-shadow(0 2px 3px #1E1E1C);}
       #reload-stage:hover {scale:1.1}
       #reload-stage:active {scale:.92}
-      #reload-stage:focus-visible,footer button:focus-visible {outline:2px solid var(--yellow);outline-offset:2px}
+      #reload-stage:focus-visible {outline:2px solid var(--yellow);outline-offset:2px}
       #reload-stage canvas {width:36px;height:36px;pointer-events:none;
         filter:drop-shadow(0 0 .7px var(--white));}
       .hanging-title span {position:relative;z-index:1;white-space:nowrap;
         color:var(--white);background:var(--ink);border:1px solid var(--white);
         padding:4px 9px 5px;border-radius:4px;font:clamp(12px,3.1vw,17px)/1.08 "Bellagia Display",Georgia,serif;
         text-align:center;}
-      #theatre-footer {position:fixed;inset:auto 0 0;height:var(--bottom);background:var(--red);color:var(--white);
-        display:flex;align-items:center;gap:10px;padding:21px 3vw 6px;}
-      #theatre-footer b {letter-spacing:.12em;font-size:11px;}
-      #theatre-footer span {margin-right:auto;color:var(--white);font-size:12px;}
-      #theatre-footer[data-waiting] > :not(.pennants) {visibility:hidden;}
-      #theatre-footer button {background:var(--ink);color:var(--white);border:1px solid var(--yellow);
-        border-radius:3px;padding:7px 10px;cursor:pointer;}
-      #theatre-footer button:hover {background:var(--blue)}
+      #theatre-base {position:fixed;inset:auto 0 0;height:var(--bottom);}
       #stockpile-loading {position:absolute;z-index:2;inset:46% 0 auto;text-align:center;color:var(--white);}
       @media(max-width:650px) {
-        :root {--bottom:76px;--top:74px}
+        :root {--top:74px}
         #theatre-controls {--title-shift:clamp(36px,12vw,60px)}
-        #theatre-footer b {display:none;}
-        #theatre-footer span {font-size:11px;}
-        #theatre-footer button {max-width:66px;}
         .pennants i:nth-child(n+27) {display:none;}
       }
       @media(prefers-reduced-motion:reduce) {
@@ -83,17 +73,12 @@ export function createTheatreUI() {
       </div>
       <aside id="stockpile-loading">Stocking the shelves…</aside>
     </main>
-    <footer id="theatre-footer" data-waiting>
-      <div class="pennants" aria-hidden="true">${pennants}</div>
-      <b>HIDDEN HUNGER</b><span id="stage-instructions">Click food to drop it · Drag to look around · Scroll to zoom · ↑ ↓ to move</span>
-      <button id="reset" type="button">Reset view</button><button id="shuffle" type="button">Shuffle</button>
-    </footer>
+    <div id="theatre-base" aria-hidden="true"><div class="pennants">${pennants}</div></div>
   `
   const reload = document.querySelector('#reload-stage')
   reload.addEventListener('click',()=>location.reload())
   return {
     viewport:document.querySelector('#theatre-view'),
-    footer:document.querySelector('#theatre-footer'),
     start(){document.querySelector('#theatre-controls').classList.add('started')},
     async loadReload(loader) {
       const {scene: model} = await loader.loadAsync('./assets/reload-button.glb')
