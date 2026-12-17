@@ -16,13 +16,14 @@
     return {
       unlock() {
         context ??= new AudioContext();
-        if (context.state !== "running") context.resume().catch(() => {});
+        const resumed = context.state === "running" ? undefined : context.resume().catch(() => {});
         loading ??= Promise.all(Object.entries(clips).map(async ([name, clip]) => {
           const response = await fetch(new URL(clip.file, audioBase));
           if (!response.ok) return;
           const bytes = await response.arrayBuffer();
           samples.set(name, await context.decodeAudioData(bytes));
         })).catch(() => {});
+        return Promise.all([resumed, loading]);
       },
       play(name) {
         const sample = samples.get(name);

@@ -66,6 +66,7 @@ const selectionScene = document.querySelector("#selection-scene");
 const artwork = document.querySelector(".artwork");
 const pillarAStage = document.querySelector("#pillar-a-stage");
 const cognitiveHash = "#cognitive";
+const structuralHash = "#structural";
 const appleHits = [...document.querySelectorAll(".apple-hit")];
 const previewControls = document.querySelector(".preview-controls");
 const previewInfos = [...document.querySelectorAll(".preview-info")];
@@ -537,14 +538,24 @@ function finishPillarTransition(kind) {
     openCognitiveArtwork();
     return;
   }
-  sceneState = "pillar-b";
-  theatre.classList.add("pillar-b-active");
-  window.PillarB.start();
+  openStructuralArtwork();
 }
 
 function openCognitiveArtwork() {
   if (location.hash !== cognitiveHash) history.pushState(null, "", cognitiveHash);
   showCognitiveArtwork();
+}
+
+function openStructuralArtwork() {
+  if (location.hash !== structuralHash) history.pushState(null, "", structuralHash);
+  showStructuralArtwork();
+}
+
+async function leaveCognitiveArtwork() {
+  // A link opened straight into the mouth may receive its first audio gesture here.
+  const ready = window.hiddenHungerAudio?.unlock();
+  if (ready) await Promise.race([ready, wait(300)]);
+  if (sceneState === "pillar-a") openStructuralArtwork();
 }
 
 function showCognitiveArtwork() {
@@ -560,19 +571,33 @@ function showCognitiveArtwork() {
   pillarAStage.focus();
 }
 
+function showStructuralArtwork() {
+  if (sceneState === "pillar-b") return;
+  pillarAStage.remove();
+  theatre.classList.remove("pillar-a-active");
+  theatre.classList.add("pillar-b-active");
+  sceneState = "pillar-b";
+  counter.classList.add("hidden");
+  window.PillarB.start();
+}
+
 function syncArtworkHistory() {
   if (location.hash === cognitiveHash) {
     showCognitiveArtwork();
-  } else if (sceneState === "pillar-a") {
+  } else if (location.hash === structuralHash) {
+    showStructuralArtwork();
+  } else if (sceneState === "pillar-a" || sceneState === "pillar-b") {
+    const previousKind = sceneState === "pillar-a" ? "cognitive" : "structural";
     pillarAStage.remove();
-    theatre.classList.remove("pillar-a-active");
+    window.PillarB.stop();
+    theatre.classList.remove("pillar-a-active", "pillar-b-active");
     selectionScene.removeAttribute("transform");
     selectionScene.classList.add("active");
     selectionScene.setAttribute("aria-hidden", "false");
     miniGroup.style.opacity = "1";
     updateAppleEntrance(1);
     finishAppleSettle();
-    appleHits[0].focus({ preventScroll: true });
+    appleHits.find(hit => hit.dataset.kind === previousKind).focus({ preventScroll: true });
   }
 }
 
@@ -583,6 +608,7 @@ function setupInteractions() {
   previewInfos.forEach(panel => panel.addEventListener("click", event => event.stopPropagation()));
   artwork.addEventListener("click", dismissPreviewFromArtwork);
   document.addEventListener("hiddenhunger:explore-cognitive", openCognitiveArtwork);
+  document.addEventListener("hiddenhunger:explore-structural", leaveCognitiveArtwork);
   window.addEventListener("popstate", syncArtworkHistory);
 }
 
@@ -729,5 +755,8 @@ async function playIntro() {
 
 configureLayout();
 setupInteractions();
-if (location.hash === cognitiveHash) showCognitiveArtwork();
-else playIntro();
+if (location.hash === cognitiveHash || location.hash === structuralHash) {
+  window.addEventListener("DOMContentLoaded", syncArtworkHistory, { once: true });
+} else {
+  playIntro();
+}
