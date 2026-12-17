@@ -4006,7 +4006,7 @@ void main(){
     <main id="theatre-view" aria-label="Hidden Hunger 3D stage">
       <div id="theatre-controls">
         <div class="hanging-control hanging-reload"><button id="reload-stage" type="button" aria-label="Reload the stage" title="Reload the stage"></button></div>
-        <div class="hanging-control hanging-title"><span>To the Hunger We Cannot See</span></div>
+        <div class="hanging-control hanging-title"><span data-hover-sound>To the Hunger We Cannot See</span></div>
       </div>
       <aside id="stockpile-loading">Stocking the shelves\u2026</aside>
     </main>
