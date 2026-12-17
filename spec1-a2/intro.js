@@ -165,10 +165,10 @@ function configureLayout() {
 
 function configurePanels() {
   const panelStyle = (element, rect) => {
-    element.style.left = `${rect.x / 19.2}%`;
-    element.style.top = `${rect.y / 10.8}%`;
-    element.style.width = `${rect.width / 19.2}%`;
-    element.style.height = `${rect.height / 10.8}%`;
+    element.style.setProperty("--panel-x", `${rect.x / 19.2}%`);
+    element.style.setProperty("--panel-y", `${rect.y / 10.8}%`);
+    element.style.setProperty("--panel-width", `${rect.width / 19.2}%`);
+    element.style.setProperty("--panel-height", `${rect.height / 10.8}%`);
   };
   previewInfos.forEach((panel) => panelStyle(panel, PREVIEW_LAYOUT.info));
   previewNexts.forEach((button) => panelStyle(button, PREVIEW_LAYOUT.next));
