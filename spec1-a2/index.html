@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#960109" />
+    <title>Hidden Hunger — Assignment 2</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="theatre" aria-label="Hidden Hunger puppet introduction">
+      <div class="pattern" aria-hidden="true"></div>
+      <div class="stage" aria-hidden="true"></div>
+      <iframe id="pillar-a-stage" class="pillar-a-stage" title="Cognitive Barriers — Corner Store" hidden></iframe>
+      <div id="pillar-b-stage" class="pillar-b-stage" hidden>
+        <svg class="pillar-control-strings" viewBox="0 0 1760 926" preserveAspectRatio="none" aria-hidden="true">
+          <line class="reload-string" /><line class="navigation-string" /><line class="navigation-string" />
+        </svg>
+        <button class="pillar-reload" type="button" aria-label="Reload" disabled><img src="assets/reload_button.png" alt="" /></button>
+        <button class="pillar-navigation" type="button" disabled hidden>To the Hunger We Cannot See</button>
+      </div>
+      <svg class="artwork" viewBox="0 0 1920 1080" role="img" aria-label="Hunger, suspended beneath crossed cutlery">
+        <defs>
+          <clipPath id="stage-clip"><rect x="80" y="78" width="1760" height="926" /></clipPath>
+        </defs>
+        <g class="scene" clip-path="url(#stage-clip)">
+          <text id="loading-count" x="960" y="565" text-anchor="middle">0%</text>
+          <g class="suspension" aria-hidden="true">
+            <line class="main-string" />
+            <line class="main-string" />
+          </g>
+          <g id="puppet" class="puppet" aria-hidden="true">
+            <image class="puppet-image" href="assets/logo_title.png" preserveAspectRatio="xMidYMid meet" />
+          </g>
+          <text class="end-word" text-anchor="middle" aria-hidden="true">END</text>
+          <g id="selection-scene" class="selection-scene" aria-hidden="true">
+            <g class="mini-suspension" aria-hidden="true"><line class="main-string" /><line class="main-string" /></g>
+            <g id="mini-puppet" aria-hidden="true"><image class="mini-puppet-image" href="assets/logo_title.png" preserveAspectRatio="xMidYMid meet" /><text class="mini-end-word" text-anchor="middle">END</text></g>
+            <g class="apple-strings" data-kind="cognitive">
+              <line class="apple-string" />
+              <line class="apple-string" />
+            </g>
+            <g class="apple-strings" data-kind="structural">
+              <line class="apple-string" />
+              <line class="apple-string" />
+            </g>
+            <g class="hand-puppet" data-kind="cognitive" aria-hidden="true">
+              <image href="assets/hand edited_black.png" preserveAspectRatio="xMidYMid meet" />
+            </g>
+            <g class="hand-puppet" data-kind="structural" aria-hidden="true">
+              <image href="assets/hand edited_black.png" preserveAspectRatio="xMidYMid meet" />
+            </g>
+            <g class="apple-puppet" data-kind="cognitive" aria-hidden="true">
+              <image href="assets/apple_cognitive.png" preserveAspectRatio="xMidYMid meet" />
+            </g>
+            <g class="apple-puppet" data-kind="structural" aria-hidden="true">
+              <image href="assets/apple_structure.png" preserveAspectRatio="xMidYMid meet" />
+            </g>
+            <rect class="apple-hit" data-kind="cognitive" tabindex="-1" role="button" aria-label="Select Cognitive Barriers" />
+            <rect class="apple-hit" data-kind="structural" tabindex="-1" role="button" aria-label="Select Structural Barriers" />
+            <g class="panel-strings" data-kind="cognitive">
+              <line class="panel-string" />
+              <line class="panel-string" />
+              <line class="panel-string" />
+            </g>
+            <g class="panel-strings" data-kind="structural">
+              <line class="panel-string" />
+              <line class="panel-string" />
+              <line class="panel-string" />
+            </g>
+          </g>
+        </g>
+        <rect x="80" y="78" width="1760" height="926" fill="none" stroke="#FFFFFF" stroke-width="2" pointer-events="none" aria-hidden="true" />
+        <g class="decorations" aria-hidden="true">
+          <g transform="translate(470 0) scale(-1 1)"><image href="assets/frame_decor.png" x="80" y="78" width="310" height="207" /></g>
+          <image href="assets/frame_decor.png" x="1530" y="78" width="310" height="207" />
+          <g transform="translate(470 1080) scale(-1 -1)"><image href="assets/frame_decor.png" x="80" y="78" width="310" height="207" /></g>
+          <g transform="translate(0 1080) scale(1 -1)"><image href="assets/frame_decor.png" x="1530" y="78" width="310" height="207" /></g>
+        </g>
+      </svg>
+      <div class="stage-controls">
+        <button class="explore-button" type="button" disabled>Explore</button>
+        <div class="preview-controls" aria-hidden="true">
+          <div class="preview-info" data-kind="cognitive"></div>
+          <button class="preview-next" data-kind="cognitive" type="button" disabled>Next</button>
+          <div class="preview-info" data-kind="structural"></div>
+          <button class="preview-next" data-kind="structural" type="button" disabled>Next</button>
+        </div>
+      </div>
+    </main>
+    <div id="film-overlay" aria-hidden="true"></div>
+    <script src="vendor/p5.min.js"></script>
+    <script src="film-overlay.js"></script>
+    <script src="intro.js"></script>
+    <script src="pillar-b.js"></script>
+  </body>
+</html>

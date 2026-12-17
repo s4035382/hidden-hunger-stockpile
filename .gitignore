@@ -15,3 +15,5 @@ assets/head.glb
 assets/fridge.glb
 assets/open-mouth.glb
 assets/rack.glb
+!spec1-a2/assets/**/*.png
+!spec1-a2/pillar-a/assets/signals/*.png
