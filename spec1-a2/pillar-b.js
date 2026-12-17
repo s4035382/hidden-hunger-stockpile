@@ -60,7 +60,9 @@ window.PillarB = (() => {
   const holder = document.getElementById("pillar-b-stage");
   const config = PILLAR_B;
   let posters = [], foodImages = [], characterImages = [], signs = [], people = [], foods = [], collectedFoods = [], running = false, requested = false;
-  let lastTime = 0, nextSpawn = 0, nextPopulationCheck = 0, nextReactive = 0, canvas, floorLayer;
+  let lastTime = 0, nextSpawn = 0, nextPopulationCheck = 0, nextReactive = 0, canvas, floorImage;
+  let artworkReady = false;
+  const floorHeight = H + config.platform.thickness;
   let lastFoodCell = null, lastPersonCell = null;
   let simulationTime = 0, pendingReactive = null;
   let initialSignsRemaining = 0, nextInitialSign = Infinity;
@@ -70,6 +72,7 @@ window.PillarB = (() => {
   const navigation = holder.querySelector(".pillar-navigation");
   const reloadString = holder.querySelector(".reload-string");
   const navigationLines = [...holder.querySelectorAll(".navigation-string")];
+  const loading = holder.querySelector(".pillar-loading");
   let controlsSettled = false;
   const vacatedUntil = new Map();
   const key = (c, r) => c + "," + r;
@@ -585,9 +588,9 @@ window.PillarB = (() => {
 
   // Scene lifecycle and controls
   function begin() {
-    if (running) return;
+    if (running || !artworkReady) return;
     running = true;
-    holder.hidden = false;
+    loading.hidden = true;
     restartScene();
     engine.loop();
   }
@@ -693,27 +696,58 @@ window.PillarB = (() => {
   });
   navigation.addEventListener("click", requestCognitiveBarriers);
 
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Unable to load " + url));
+      image.src = url;
+    });
+  }
+
+  function snapshotCanvas(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (!blob) {
+          reject(new Error("Unable to prepare the artwork image"));
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        loadImage(url).then(resolve, reject).finally(() => URL.revokeObjectURL(url));
+      });
+    });
+  }
+
   let engine;
   engine = new p5((p) => {
-    p.preload = () => {
-      posters = config.posters.map(path => p.loadImage(path));
-      foodImages = config.foods.map(path => p.loadImage(path));
-      characterImages = config.characters.map(path => p.loadImage(path));
-    };
     p.setup = () => {
-      // Keep the design-space canvas crisp on Retina displays without exceeding 2x.
-      const renderDensity = Math.min(2, window.devicePixelRatio || 1);
-      p.pixelDensity(renderDensity);
+      // Rasterize the static floor once, then release its drawing surface.
+      p.pixelDensity(1);
+      const floor = p.createGraphics(W, floorHeight);
+      drawGrid(floor);
+      p.pixelDensity(Math.min(1.5, window.devicePixelRatio || 1));
       canvas = p.createCanvas(W, H);
       canvas.parent(holder);
       // Target the brief's 30 fps; motion uses elapsed seconds. https://p5js.org/reference/p5/frameRate/
       p.frameRate(config.frameRate);
-      // The extrusion extends below the original surface and travels with this layer.
-      floorLayer = p.createGraphics(W, H + config.platform.thickness);
-      floorLayer.pixelDensity(renderDensity);
-      drawGrid(floorLayer);
       p.noLoop();
-      if (requested) begin();
+      const floorCanvas = floor.elt;
+      const floorTexture = snapshotCanvas(floorCanvas).finally(() => {
+        floor.remove();
+        floorCanvas.width = floorCanvas.height = 1;
+      });
+      Promise.all([floorTexture,
+        Promise.all(config.posters.map(loadImage)),
+        Promise.all(config.foods.map(prepareFoodImage)),
+        Promise.all(config.characters.map(loadImage))
+      ]).then(assets => {
+        [floorImage, posters, foodImages, characterImages] = assets;
+        artworkReady = true;
+        if (requested) begin();
+      }).catch(error => {
+        console.error("Structural Barriers could not load:", error);
+        loading.textContent = "Couldn’t load the artwork.";
+      });
     };
     function polygon(surface, points, fill) {
       surface.fill(fill);
@@ -897,7 +931,7 @@ window.PillarB = (() => {
       p.push();
       p.applyMatrix(1, 0, (g.bottomX - g.topX) / g.height,
         (g.bottomY - g.topY) / g.height, g.topX, g.topY);
-      p.image(posters[sign.poster], 0, 0, g.width, g.height);
+      p.drawingContext.drawImage(posters[sign.poster], 0, 0, g.width, g.height);
       p.pop();
     }
     function drawPerson(person, time) {
@@ -912,36 +946,41 @@ window.PillarB = (() => {
       p.fill(30, 30, 28, 100);
       p.ellipse(q.x, q.y, width * 0.8, height * 0.16);
       // Native image ratio and the bottom edge keep the feet on the projected floor.
-      p.image(image, q.x - width / 2, q.y - height, width, height);
+      p.drawingContext.drawImage(image, q.x - width / 2, q.y - height, width, height);
       p.pop();
     }
-    // Tinting uses the p5.js reference: https://p5js.org/reference/p5/tint/
-    function makeTintedFoodVariant(source, color) {
-      // Cache one restrained chromatic copy of a monochrome crop for repeated glitch frames.
-      const buffer = p.createGraphics(source.width, source.height);
-      buffer.pixelDensity(1);
-      buffer.clear();
-      buffer.tint(color[0], color[1], color[2], 255);
-      buffer.image(source, 0, 0, source.width, source.height);
-      const variant = p.createImage(source.width, source.height);
-      variant.copy(buffer, 0, 0, source.width, source.height, 0, 0, source.width, source.height);
-      buffer.remove();
-      return variant;
-    }
-    // Image crops follow https://renickbell.net/doku.php?id=p5js-photos#getting_part_of_the_image_and_displaying_it
-    // p5.Image.get(): https://p5js.org/reference/p5.Image/get/
-    function makeFoodFragments(image) {
-      const count = Math.floor(random(config.foodGlitch.fragmentCount[0], config.foodGlitch.fragmentCount[1] + 1));
-      // Crop a few sizeable regions once and cache only the two subtle colour channels.
-      return buildArray(count, () => makeFoodFragment(image));
+    async function prepareFoodImage(url) {
+      const image = await loadImage(url);
+      const [red, blue] = await Promise.all(config.foodGlitch.chromaticColors.map(color => tintFoodImage(image, color)));
+      return { image, red, blue };
     }
 
-    function makeFoodFragment(image) {
-      const { u, v, w, h } = foodFragmentRect();
-      const crop = image.get(Math.floor(u * image.width), Math.floor(v * image.height),
-        Math.max(1, Math.floor(w * image.width)), Math.max(1, Math.floor(h * image.height)));
-      return { crop, red: makeTintedFoodVariant(crop, config.foodGlitch.chromaticColors[0]),
-        blue: makeTintedFoodVariant(crop, config.foodGlitch.chromaticColors[1]), u, v, w, h };
+    async function tintFoodImage(source, color) {
+      const buffer = document.createElement("canvas");
+      const scale = Math.min(1, 384 / Math.max(source.width, source.height));
+      buffer.width = Math.round(source.width * scale);
+      buffer.height = Math.round(source.height * scale);
+      const ctx = buffer.getContext("2d");
+      if (!ctx) return source;
+      const { width, height } = buffer;
+      ctx.drawImage(source, 0, 0, width, height);
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = `rgb(${color.join(",")})`;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.drawImage(source, 0, 0, width, height);
+      try {
+        return await snapshotCanvas(buffer);
+      } catch {
+        return source;
+      } finally {
+        buffer.width = buffer.height = 1;
+      }
+    }
+    function makeFoodFragments() {
+      const count = Math.floor(random(config.foodGlitch.fragmentCount[0], config.foodGlitch.fragmentCount[1] + 1));
+      // Each food still picks new crops, all read from the same three decoded images.
+      return buildArray(count, foodFragmentRect);
     }
 
     function foodFragmentRect() {
@@ -966,7 +1005,7 @@ window.PillarB = (() => {
     }
 
     function initializeFoodGlitch(food, now) {
-      const fragments = makeFoodFragments(foodImages[food.imageIndex]);
+      const fragments = makeFoodFragments();
       food.glitch = { fragments, parts: makeFoodParts(fragments), nextState: now,
         nextPulse: now + random(0.04, 0.12), pulseUntil: now + random(...config.foodGlitch.pulseDuration),
         nextJitter: now, pressure: config.foodGlitch.baseline, strength: config.foodGlitch.baseline };
@@ -1015,16 +1054,16 @@ window.PillarB = (() => {
       part.zoom = burst && Math.random() < 0.16 ? random(1.12, 1.38) : 1;
     }
     function drawFood(food, time) {
-      const image = foodImages[food.imageIndex];
-      const bounds = foodBounds(food, image);
+      const images = foodImages[food.imageIndex];
+      const bounds = foodBounds(food, images.image);
       const state = foodGlitchState(food, time);
       const alpha = foodOpacity(food, time);
       const active = time < state.pulseUntil || food.collectedAt !== undefined;
       p.push();
       p.drawingContext.globalAlpha = alpha;
       // Keep the full A1 photograph monochrome; only cropped copies carry restrained colour.
-      p.image(image, bounds.x, bounds.y, bounds.width, bounds.height);
-      drawFoodFragments(state, bounds, alpha, active);
+      p.drawingContext.drawImage(images.image, bounds.x, bounds.y, bounds.width, bounds.height);
+      state.parts.forEach(part => drawFoodFragment(part, images, bounds, alpha, active));
       p.pop();
     }
 
@@ -1044,21 +1083,23 @@ window.PillarB = (() => {
       return born * collected;
     }
 
-    function drawFoodFragments(state, bounds, alpha, active) {
-      state.parts.forEach(part => drawFoodFragment(part, bounds, alpha, active));
+    function paintCrop(image, fragment, x, y, width, height) {
+      const {u, v, w, h} = fragment;
+      p.drawingContext.drawImage(image, u * image.width, v * image.height,
+        w * image.width, h * image.height, x, y, width, height);
     }
 
-    function drawFoodFragment(part, bounds, alpha, active) {
+    function drawFoodFragment(part, images, bounds, alpha, active) {
       const fragment = part.fragment;
       const width = fragment.w * bounds.width * part.zoom;
       const height = fragment.h * bounds.height * part.zoom;
       const x = bounds.x + (fragment.u + fragment.w / 2) * bounds.width + part.dx * bounds.width;
       const y = bounds.y + (fragment.v + fragment.h / 2) * bounds.height + part.dy * bounds.height;
       p.drawingContext.globalAlpha = alpha * (active ? 0.56 : 0.3);
-      p.image(fragment.crop, x - width / 2, y - height / 2, width, height);
+      paintCrop(images.image, fragment, x - width / 2, y - height / 2, width, height);
       p.drawingContext.globalAlpha = alpha * (active ? 0.14 : 0.07);
-      p.image(fragment.red, x + part.redX * bounds.width - width / 2, y - height / 2, width, height);
-      p.image(fragment.blue, x + part.blueX * bounds.width - width / 2, y - height / 2, width, height);
+      paintCrop(images.red, fragment, x + part.redX * bounds.width - width / 2, y - height / 2, width, height);
+      paintCrop(images.blue, fragment, x + part.blueX * bounds.width - width / 2, y - height / 2, width, height);
     }
     function updateFoodGlitches(now) {
       // Collected images are visual-only traces; gameplay removal happened on contact.
@@ -1085,7 +1126,7 @@ window.PillarB = (() => {
 
     function renderFrame(time, floorOffset) {
       p.background(colors.black);
-      p.image(floorLayer, 0, floorOffset);
+      p.drawingContext.drawImage(floorImage, 0, floorOffset, W, floorHeight);
       drawFloorStrings(floorOffset);
       renderWorldObjects(time, floorOffset);
     }
@@ -1138,7 +1179,9 @@ window.PillarB = (() => {
   return {
     start() {
       requested = true;
-      if (canvas) begin();
+      holder.hidden = false;
+      loading.hidden = artworkReady;
+      begin();
     },
     stop() {
       requested = false;
